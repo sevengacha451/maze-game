@@ -72,6 +72,22 @@ terlihat), 2) menu judul + pilihan mode, 3) zona ungu rift+shade,
 thread, 18 levels in 3 zones, wardens and shades, fog minimap that fills,
 timed par stars, daily seed and endless descent" (33 kata)
 
+## v2 (iterasi 13 Des, sebelum tutup 19.00 WIB)
+- **Chime shards**: pickup opsional cyan di dead end (3/4/5 per zona),
+  +150 skor, HUD Shards n/N, titik di minimap, bunyi chime — detour
+  keputusan rute; salah belok bisa membayar.
+- Exit: pilar cahaya saat terbuka, label EXIT berpelat gelap (tidak
+  bertabrakan dengan aktor), ring denyut di lantai, lengkung lebih besar.
+- Benang emas: glow lebar + inti terang + aliran cahaya beranimasi +
+  simpul checkpoint terlihat.
+- Turnstile: ghost bar fase berikutnya (merah saat peringatan lonceng).
+- Dinding ber-drop-shadow, fog checker lebih terbaca, banner berpelat,
+  panel HUD baris Shards, squash pemain mengikuti kecepatan, shake
+  kecil saat bump/shade mencuri waktu.
+- Screenshot diambil ulang; staging shot kini detour ke shard terdekat
+  (state hasil jalan sungguhan) dan tidak mengunjungi ulang seal lama.
+- Tes logika 20/20 (3 tes shard baru).
+
 ## Struktur source (kriteria juri #5)
 game/index.html, game/src/{rng,levels,maze,scoring,audio,render,input,
 enemies,main}.js — satu file satu tugas, nama fungsi deskriptif.

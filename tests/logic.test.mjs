@@ -238,4 +238,46 @@ check('rng is seeded and stable', () => {
   assert.notEqual(hashSeed('a'), hashSeed('b'));
 });
 
+check('chime shards hide in dead ends, more in deeper zones', () => {
+  for (const level of LEVELS) {
+    const maze = buildLevel(level);
+    assert.equal(maze.shards.length, 3 + level.zone, level.name);
+    const occupied = new Set([
+      `${maze.start.x},${maze.start.y}`, `${maze.exit.x},${maze.exit.y}`,
+      ...maze.seals.map((s) => `${s.x},${s.y}`),
+    ]);
+    for (const shard of maze.shards) {
+      const open = DIRS.filter((d) => !(maze.walls[shard.y * maze.w + shard.x] & d.bit)).length;
+      assert.equal(open, 1, `${level.name} shard at ${shard.x},${shard.y} is a dead end`);
+      assert.ok(!occupied.has(`${shard.x},${shard.y}`), 'shard never overlaps start/exit/seal');
+      assert.equal(shard.taken, false);
+    }
+  }
+  assert.ok(isSolvableBothPhases(buildLevel(dailyLevel(new Date(2026, 11, 13)))));
+  assert.ok(buildLevel(endlessLevel(6)).shards.length >= 3);
+});
+
+check('stepping on a chime shard collects it once', () => {
+  const run = createRun(LEVELS[8]);
+  const shard = run.maze.shards[0];
+  // Walk the real route to the shard in phase 0.
+  const path = findPath(run.maze, run.player.x, run.player.y, shard.x, shard.y, 0);
+  assert.ok(path && path.length > 0);
+  let event = '';
+  for (const next of path) {
+    const dx = next.x - run.player.x, dy = next.y - run.player.y;
+    event = tryStep(run, dirByName(dx === 1 ? 'E' : dx === -1 ? 'W' : dy === 1 ? 'S' : 'N'));
+  }
+  assert.equal(event, 'shard');
+  assert.equal(run.shardsGot, 1);
+  assert.equal(shard.taken, true);
+});
+
+check('shards add score without changing stars', () => {
+  const par = { seconds: 100, steps: 120 };
+  const base = { seconds: 90, steps: 110, seals: 3, hearts: 3, shards: 0 };
+  assert.equal(scoreForRun({ ...base, shards: 4 }, par) - scoreForRun(base, par), 600);
+  assert.equal(scoreForRun({ ...base, shards: undefined }, par), scoreForRun(base, par));
+});
+
 console.log(`\n${passed} tests passed`);

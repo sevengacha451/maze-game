@@ -14,7 +14,7 @@ export function createRun(level, ghostThread = null) {
     thread: [{ ...maze.start }],
     ghost: ghostThread,
     explored: new Set(),
-    sealsGot: 0, hearts: 3, steps: 0, elapsed: 0, penalty: 0,
+    sealsGot: 0, shardsGot: 0, hearts: 3, steps: 0, elapsed: 0, penalty: 0,
     status: 'play', checkpoint: { ...maze.start },
     wardens: maze.wardenSpawns.map((s, i) => makeWarden(s, i)),
     shades: maze.shadeSpawns.map((s, i) => makeShade(s, i)),
@@ -43,7 +43,7 @@ export const runSeconds = (run) => run.elapsed + run.penalty;
 
 /**
  * Try to step the player one cell. Returns an event string the caller turns
- * into sound/particles: 'move' | 'bump' | 'seal' | 'gate' | 'win' | 'rift'.
+ * into sound/particles: 'move' | 'bump' | 'seal' | 'shard' | 'gate' | 'win' | 'rift'.
  */
 export function tryStep(run, dir) {
   if (run.status !== 'play') return 'bump';
@@ -62,6 +62,12 @@ export function tryStep(run, dir) {
     run.sealsGot++;
     run.checkpoint = { x: p.x, y: p.y };
     return gateIsOpen(run) ? 'gate' : 'seal';
+  }
+  const shard = run.maze.shards.find((s) => !s.taken && s.x === p.x && s.y === p.y);
+  if (shard) {
+    shard.taken = true;
+    run.shardsGot++;
+    return 'shard';
   }
   if (p.x === run.maze.exit.x && p.y === run.maze.exit.y && gateIsOpen(run)) {
     run.status = 'win';

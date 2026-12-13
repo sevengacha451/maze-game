@@ -19,7 +19,7 @@ export function starsForRun(run, par) {
 export function scoreForRun(run, par) {
   const timeBonus = Math.max(0, Math.round((par.seconds * 1.6 - run.seconds) * 12));
   const stepBonus = Math.max(0, Math.round((par.steps * 1.6 - run.steps) * 6));
-  return 500 + run.seals * 250 + timeBonus + stepBonus + run.hearts * 150;
+  return 500 + run.seals * 250 + (run.shards || 0) * 150 + timeBonus + stepBonus + run.hearts * 150;
 }
 
 export function medalForStars(stars) {

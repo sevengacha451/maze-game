@@ -158,7 +158,7 @@ export function buildLevel(level) {
     w: level.w, h: level.h,
     walls: carveMaze(level.w, level.h, rng),
     start: { x: 0, y: level.h - 1 },
-    exit: null, seals: [], vents: [], rifts: [],
+    exit: null, seals: [], shards: [], vents: [], rifts: [],
     turnstiles: new Set(), wardenSpawns: [], shadeSpawns: [],
     level,
   };
@@ -204,6 +204,25 @@ export function buildLevel(level) {
     maze.turnstiles.add(keyOf(c.x, c.y));
     if (!isSolvableBothPhases(maze)) maze.turnstiles.delete(keyOf(c.x, c.y));
     else taken.add(keyOf(c.x, c.y));
+  }
+
+  // Chime shards: optional score pickups tucked into dead ends, so a wrong
+  // turn can still pay. Deeper zones hide more; never on the critical path.
+  const deadEnds = [];
+  for (let y = 0; y < maze.h; y++) for (let x = 0; x < maze.w; x++) {
+    const open = DIRS.filter((d) => !(maze.walls[y * maze.w + x] & d.bit)).length;
+    if (open === 1 && dist0[y * maze.w + x] > 5 && !taken.has(keyOf(x, y))) {
+      deadEnds.push({ x, y });
+    }
+  }
+  rng.shuffle(deadEnds);
+  const shardGoal = 3 + level.zone;
+  for (const c of deadEnds) {
+    if (maze.shards.length >= shardGoal) break;
+    if (maze.shards.every((s) => Math.abs(s.x - c.x) + Math.abs(s.y - c.y) >= 4)) {
+      maze.shards.push({ x: c.x, y: c.y, taken: false });
+      taken.add(keyOf(c.x, c.y));
+    }
   }
 
   maze.vents = farCells(maze, dist0, level.vents, rng, taken, 4)

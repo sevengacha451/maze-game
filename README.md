@@ -9,10 +9,12 @@ gates rotate 90° every toll, opening one axis and closing the other, while
 your golden thread records the route and can be rewound (Q, +3s) when a
 turn goes wrong. Gather the seals to open the EXIT gate, outrun BFS wardens
 and time-stealing shades, dodge ember vents, ride violet rifts, and beat
-par time and par steps for three stars.
+par time and par steps for three stars. Cyan chime shards hide in dead
+ends — optional detours worth +150 score each, so a wrong turn can pay.
 
 - 18 campaign levels across 3 zones (Verdant Cloister, Ember Vaults, Violet Deep)
 - Fog of war with a minimap that fills as you explore; timed + step-counted runs
+- Chime shards in dead ends, turnstile next-phase previews, exit light pillar
 - Daily Seed maze and an Endless Descent mode; ghost thread of your best run
 - Keyboard (WASD/arrows, Q rewind, P pause, R restart, M mute) and mouse click-to-walk
 - Fully offline static files, synthesized WebAudio sound, no assets, no network

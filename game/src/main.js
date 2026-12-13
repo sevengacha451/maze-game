@@ -61,6 +61,7 @@ function finishWin() {
   const seconds = Math.round(runSeconds(run));
   const result = {
     seconds, steps: run.steps, seals: run.sealsGot, hearts: run.hearts,
+    shards: run.shardsGot, shardsTotal: run.maze.shards.length,
     stars: starsForRun({ seconds, steps: run.steps }, run.maze.par),
   };
   result.score = scoreForRun(result, run.maze.par);
@@ -99,7 +100,12 @@ function doAction(action) {
 function handleStepEvent(event) {
   const p = run.player;
   if (event === 'move') sfx.step();
-  else if (event === 'bump') sfx.bump();
+  else if (event === 'bump') { sfx.bump(); run.shake = Math.max(run.shake, 1.6); }
+  else if (event === 'shard') {
+    sfx.shard(run.shardsGot);
+    spawnBurst(run, p.x, p.y, '#7fe7ff', 20);
+    addFloater(run, p.x, p.y, `Chime shard ${run.shardsGot}/${run.maze.shards.length} · +150`, '#7fe7ff');
+  }
   else if (event === 'seal') {
     sfx.seal(run.sealsGot);
     spawnBurst(run, p.x, p.y, '#ffd166', 24);
@@ -162,6 +168,7 @@ function tickEnemies(dt) {
       run.penalty += 5;
       run.invulnerable = 1.6;
       run.fogPulse = 1;
+      run.shake = Math.max(run.shake, 5);
       sfx.shadeSteal();
       addFloater(run, run.player.x, run.player.y, 'Shade stole 5s!', '#c4a8ff');
       shade.blinkTimer = 0.1;
@@ -273,13 +280,13 @@ canvas.addEventListener('pointerdown', (event) => {
 });
 
 /** Walk the greedy seal route in phase 0 to stage a screenshot state. */
-function stageWalk(fraction) {
+function stageWalk(fraction, shardCap = 22) {
   run.elapsed = 0;
   // Measure the full route length first (for the fraction), then walk it
   // step by step, recomputing after any rift teleport.
   const targets = [];
   let at = { ...run.player };
-  const remaining = run.maze.seals.map((s) => ({ ...s }));
+  const remaining = run.maze.seals.filter((s) => !s.taken).map((s) => ({ ...s }));
   let routeLength = 0;
   while (remaining.length) {
     let best = null, bestPath = null, bestIdx = -1;
@@ -310,6 +317,32 @@ function stageWalk(fraction) {
     }
     if (taken >= steps || run.status !== 'play') break;
   }
+  // Detour to the nearest chime shard so staged shots show the optional
+  // dead-end hunt (and the thread doubling back) as real walked state.
+  if (run.status === 'play' && run.shardsGot === 0) {
+    let best = null, bestPath = null;
+    for (const shard of run.maze.shards) {
+      if (shard.taken) continue;
+      const path = findPath(run.maze, run.player.x, run.player.y, shard.x, shard.y, 0);
+      if (path && (!bestPath || path.length < bestPath.length)) { best = shard; bestPath = path; }
+    }
+    if (bestPath && bestPath.length <= shardCap) {
+      for (const next of bestPath) {
+        const dx = next.x - run.player.x, dy = next.y - run.player.y;
+        tryStep(run, dirByName(dx === 1 ? 'E' : dx === -1 ? 'W' : dy === 1 ? 'S' : 'N'));
+        if (run.status !== 'play') break;
+      }
+      // Walk back out of the dead end toward the exit a few cells.
+      const back = findPath(run.maze, run.player.x, run.player.y, run.maze.exit.x, run.maze.exit.y, 0);
+      if (back) {
+        for (const next of back.slice(0, Math.min(10, back.length))) {
+          const dx = next.x - run.player.x, dy = next.y - run.player.y;
+          tryStep(run, dirByName(dx === 1 ? 'E' : dx === -1 ? 'W' : dy === 1 ? 'S' : 'N'));
+          if (run.status !== 'play') break;
+        }
+      }
+    }
+  }
   run.player.px = run.player.x; run.player.py = run.player.y;
   for (const w of run.wardens) { w.px = w.x; w.py = w.y; }
   for (const s of run.shades) { s.px = s.x; s.py = s.y; }
@@ -320,7 +353,7 @@ function stageWalk(fraction) {
 const shot = new URLSearchParams(location.search).get('shot');
 if (shot === 'play') {
   startLevel(LEVELS[8]); // Ashen Crossroads: vents, wardens, turnstiles
-  stageWalk(0.88); // far enough to gather every seal and near the exit
+  stageWalk(0.84); // far enough to gather every seal and near the exit
   run.elapsed = Math.round(run.steps * 0.62);
   run.bellPhase = bellState(run.elapsed, run.level.bell).phase;
   ui.banner = gateIsOpen(run)
@@ -334,7 +367,8 @@ if (shot === 'play') {
   ui.banner = 'Twin Rifts — mind the shades, use the rifts';
 } else if (shot === 'win') {
   startLevel(LEVELS[5]); // Cloister Heart, walked to completion
-  stageWalk(1);
+  stageWalk(0.9, 8); // short shard detour first, then the final leg
+  stageWalk(1, 0);
   run.elapsed = Math.max(20, run.maze.par.seconds - 9);
   finishWin();
 } else if (shot === 'menu') {
@@ -356,7 +390,7 @@ window.__threadbell = {
     return {
       screen: ui.screen, status: run.status, level: run.level.name,
       player: { x: run.player.x, y: run.player.y },
-      steps: run.steps, seals: run.sealsGot, hearts: run.hearts,
+      steps: run.steps, seals: run.sealsGot, shards: run.shardsGot, hearts: run.hearts,
       explored: run.explored.size, gateOpen: gateIsOpen(run),
       thread: run.thread.length,
     };

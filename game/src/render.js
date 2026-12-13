@@ -56,8 +56,12 @@ function drawMaze(ctx, run, t) {
   // Floor: explored cells lit, the rest dim silhouettes under fog.
   for (let y = 0; y < maze.h; y++) for (let x = 0; x < maze.w; x++) {
     const seen = run.explored.has(keyOf(x, y));
-    ctx.fillStyle = seen ? ((x + y) % 2 ? zone.floorA : zone.floorB) : zone.fog;
+    ctx.fillStyle = seen
+      ? ((x + y) % 2 ? zone.floorA : zone.floorB)
+      : ((x + y) % 2 ? zone.fog : zone.floorA);
+    ctx.globalAlpha = seen ? 1 : 0.55;
     ctx.fillRect(g.ox + x * g.cell, g.oy + y * g.cell, g.cell, g.cell);
+    ctx.globalAlpha = 1;
     if (seen && (x * 7 + y * 13) % 9 === 0) {
       ctx.fillStyle = 'rgba(255,255,255,0.05)';
       ctx.beginPath();
@@ -73,14 +77,29 @@ function drawMaze(ctx, run, t) {
   beacon.addColorStop(1, 'rgba(255,209,102,0)');
   ctx.fillStyle = beacon;
   ctx.fillRect(ex - g.cell * 2.1, ey - g.cell * 2.1, g.cell * 4.2, g.cell * 4.2);
+  if (open) { // light pillar: the open way out reads across the whole maze
+    const pillar = ctx.createLinearGradient(0, ey - g.cell * 3.4, 0, ey);
+    pillar.addColorStop(0, 'rgba(255,233,176,0)');
+    pillar.addColorStop(1, `rgba(255,233,176,${0.34 * pulse})`);
+    ctx.fillStyle = pillar;
+    ctx.fillRect(ex - g.cell * 0.3, ey - g.cell * 3.4, g.cell * 0.6, g.cell * 3.4);
+    ctx.strokeStyle = `rgba(124,252,154,${0.55 * pulse})`;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.ellipse(ex, ey + g.cell * 0.34, g.cell * (0.42 + pulse * 0.14), g.cell * 0.16, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
   ctx.strokeStyle = open ? '#ffd166' : '#ff8a70';
-  ctx.lineWidth = Math.max(3, g.cell * 0.11);
+  ctx.shadowColor = open ? '#ffd166' : 'transparent';
+  ctx.shadowBlur = open ? 16 : 0;
+  ctx.lineWidth = Math.max(3.4, g.cell * 0.13);
   ctx.beginPath();
-  ctx.arc(ex, ey + g.cell * 0.28, g.cell * 0.34, Math.PI, 0);
-  ctx.lineTo(ex + g.cell * 0.34, ey + g.cell * 0.42);
-  ctx.moveTo(ex - g.cell * 0.34, ey + g.cell * 0.42);
-  ctx.lineTo(ex - g.cell * 0.34, ey + g.cell * 0.28);
+  ctx.arc(ex, ey + g.cell * 0.28, g.cell * 0.38, Math.PI, 0);
+  ctx.lineTo(ex + g.cell * 0.38, ey + g.cell * 0.44);
+  ctx.moveTo(ex - g.cell * 0.38, ey + g.cell * 0.44);
+  ctx.lineTo(ex - g.cell * 0.38, ey + g.cell * 0.28);
   ctx.stroke();
+  ctx.shadowBlur = 0;
   if (!open) { // gate bars until every seal is gathered
     ctx.lineWidth = Math.max(2, g.cell * 0.07);
     for (let i = -1; i <= 1; i++) {
@@ -90,10 +109,21 @@ function drawMaze(ctx, run, t) {
       ctx.stroke();
     }
   }
-  ctx.fillStyle = open ? '#ffe9b0' : '#ffb59d';
-  ctx.font = `700 ${Math.max(11, g.cell * 0.34)}px Georgia, serif`;
+  // EXIT label on a dark plate so it never clashes with actors or walls.
+  const exitLabel = open ? 'EXIT OPEN' : 'EXIT';
+  ctx.font = `900 ${Math.max(12, g.cell * 0.38)}px Georgia, serif`;
+  const labelW = ctx.measureText(exitLabel).width + 16;
+  const labelCx = Math.max(g.ox + labelW / 2, Math.min(g.ox + g.wpx - labelW / 2, ex));
+  ctx.fillStyle = 'rgba(8,10,14,0.78)';
+  roundRect(ctx, labelCx - labelW / 2, ey - g.cell * 0.86, labelW, g.cell * 0.52, 7);
+  ctx.fill();
+  ctx.strokeStyle = open ? 'rgba(124,252,154,0.8)' : 'rgba(255,138,112,0.7)';
+  ctx.lineWidth = 1.4;
+  roundRect(ctx, labelCx - labelW / 2, ey - g.cell * 0.86, labelW, g.cell * 0.52, 7);
+  ctx.stroke();
+  ctx.fillStyle = open ? '#a8ffc0' : '#ffb59d';
   ctx.textAlign = 'center';
-  ctx.fillText(open ? 'EXIT OPEN' : 'EXIT', ex, ey - g.cell * 0.48);
+  ctx.fillText(exitLabel, labelCx, ey - g.cell * 0.86 + g.cell * 0.38);
 
   // Vents, rifts, seals.
   for (const vent of maze.vents) {
@@ -136,6 +166,32 @@ function drawMaze(ctx, run, t) {
     ctx.restore();
   }
 
+  // Chime shards: cyan glints in dead ends, optional score worth detouring.
+  for (const shard of maze.shards) {
+    if (shard.taken) continue;
+    const seen = run.explored.has(keyOf(shard.x, shard.y));
+    const x = cx(g, shard.x), y = cy(g, shard.y) + Math.sin(t * 3.6 + shard.x * 2) * 2.4;
+    ctx.save();
+    ctx.globalAlpha = seen ? 1 : 0.5;
+    ctx.translate(x, y); ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = '#7fe7ff';
+    ctx.shadowColor = '#7fe7ff'; ctx.shadowBlur = seen ? 13 : 6;
+    const s = g.cell * 0.2;
+    ctx.fillRect(-s / 2, -s / 2, s, s);
+    ctx.fillStyle = '#e8fbff';
+    ctx.fillRect(-s / 4, -s / 4, s / 2, s / 2);
+    ctx.restore();
+    if (seen) { // cross glint so the shard reads at thumbnail size
+      ctx.strokeStyle = `rgba(190,245,255,${0.5 + Math.sin(t * 4 + shard.y) * 0.3})`;
+      ctx.lineWidth = 1.6;
+      const r = g.cell * 0.3;
+      ctx.beginPath();
+      ctx.moveTo(x - r, y); ctx.lineTo(x + r, y);
+      ctx.moveTo(x, y - r); ctx.lineTo(x, y + r);
+      ctx.stroke();
+    }
+  }
+
   // Ghost thread (best run) under the golden thread.
   const drawThread = (cells, color, width, glow) => {
     if (!cells || cells.length < 2) return;
@@ -150,7 +206,29 @@ function drawMaze(ctx, run, t) {
     ctx.stroke(); ctx.shadowBlur = 0;
   };
   drawThread(run.ghost, 'rgba(210,220,235,0.35)', 2, null);
-  drawThread(run.thread, 'rgba(255,209,102,0.9)', Math.max(2.4, g.cell * 0.09), '#ffd166');
+  // Golden thread: wide glow, bright core, light flowing back to the start.
+  drawThread(run.thread, 'rgba(255,180,60,0.34)', Math.max(5, g.cell * 0.2), '#ffb43c');
+  drawThread(run.thread, 'rgba(255,209,102,0.95)', Math.max(3, g.cell * 0.11), '#ffd166');
+  if (run.thread.length > 1) {
+    ctx.strokeStyle = 'rgba(255,246,214,0.9)';
+    ctx.lineWidth = Math.max(1.6, g.cell * 0.045);
+    ctx.setLineDash([g.cell * 0.22, g.cell * 0.34]);
+    ctx.lineDashOffset = -t * g.cell * 1.4;
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.beginPath();
+    run.thread.forEach((c, i) => {
+      const x = cx(g, c.x), y = cy(g, c.y);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // Checkpoint knot: where Q rewinds to and hearts respawn.
+    const kx = cx(g, run.checkpoint.x), ky = cy(g, run.checkpoint.y);
+    ctx.fillStyle = '#fff3cf';
+    ctx.shadowColor = '#ffd166'; ctx.shadowBlur = 10;
+    ctx.beginPath(); ctx.arc(kx, ky, g.cell * 0.12, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+  }
 
   // Walls: thick beveled segments; unexplored walls stay faint.
   ctx.lineCap = 'round';
@@ -164,7 +242,12 @@ function drawMaze(ctx, run, t) {
     if (y === maze.h - 1 && (walls & 4)) segments.push([x0, y0 + g.cell, x0 + g.cell, y0 + g.cell]);
     if (x === maze.w - 1 && (walls & 2)) segments.push([x0 + g.cell, y0, x0 + g.cell, y0 + g.cell]);
     for (const [ax, ay, bx, by] of segments) {
-      ctx.strokeStyle = seen ? zone.wall : 'rgba(140,165,185,0.36)';
+      if (seen) { // soft drop shadow lifts the walls off the floor
+        ctx.strokeStyle = 'rgba(0,0,0,0.4)';
+        ctx.lineWidth = Math.max(5, g.cell * 0.22);
+        ctx.beginPath(); ctx.moveTo(ax + 2.5, ay + 3.5); ctx.lineTo(bx + 2.5, by + 3.5); ctx.stroke();
+      }
+      ctx.strokeStyle = seen ? zone.wall : 'rgba(150,180,205,0.44)';
       ctx.lineWidth = Math.max(5, g.cell * 0.22);
       ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
       if (seen) {
@@ -184,6 +267,14 @@ function drawMaze(ctx, run, t) {
     const px = cx(g, x), py = cy(g, y);
     const base = bell.phase === 0 ? 0 : Math.PI / 2;
     const angle = base + swing * Math.PI / 2 * (bell.phase === 0 ? 1 : -1) * -1;
+    // Ghost bar on the next axis: where this turnstile will stand after
+    // the toll, so the coming rotation is readable before it happens.
+    ctx.save();
+    ctx.translate(px, py); ctx.rotate(base + Math.PI / 2);
+    ctx.fillStyle = bell.warning ? 'rgba(255,138,112,0.4)' : 'rgba(255,209,102,0.18)';
+    roundRect(ctx, -g.cell * 0.46, -g.cell * 0.07, g.cell * 0.92, g.cell * 0.14, g.cell * 0.07);
+    ctx.fill();
+    ctx.restore();
     ctx.save();
     ctx.translate(px, py); ctx.rotate(angle);
     ctx.fillStyle = '#e8b64c';
@@ -261,6 +352,13 @@ function drawActors(ctx, run, g, t) {
   glow.addColorStop(1, 'rgba(255,230,160,0)');
   ctx.fillStyle = glow;
   ctx.fillRect(x - g.cell * 1.15, y - g.cell * 1.15, g.cell * 2.3, g.cell * 2.3);
+  // Squash with speed: the cloak leans into each step and settles.
+  const speed = Math.abs(p.x - p.px) + Math.abs(p.y - p.py);
+  const squash = Math.min(0.13, speed * 0.55);
+  ctx.save();
+  ctx.translate(x, y + g.cell * 0.42);
+  ctx.scale(1 + squash, 1 - squash);
+  ctx.translate(-x, -(y + g.cell * 0.42));
   ctx.fillStyle = '#12736a';
   ctx.beginPath();
   ctx.moveTo(x, y - g.cell * 0.46);
@@ -279,6 +377,7 @@ function drawActors(ctx, run, g, t) {
   ctx.fill();
   ctx.fillStyle = '#ffd166';
   ctx.beginPath(); ctx.arc(x + g.cell * 0.3, y + g.cell * 0.12, g.cell * 0.1, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
   ctx.globalAlpha = 1;
 
   for (const particle of run.particles) {
@@ -320,7 +419,7 @@ function drawPanel(ctx, run, t, ui) {
 
   // Minimap that fills as you walk.
   const { maze } = run;
-  const mmW = w - 40, mmH = 196;
+  const mmW = w - 40, mmH = 180;
   const cell = Math.min(mmW / maze.w, mmH / maze.h);
   const mx = x + 20 + (mmW - cell * maze.w) / 2, my = 128;
   ctx.fillStyle = 'rgba(0,0,0,0.45)';
@@ -349,6 +448,7 @@ function drawPanel(ctx, run, t, ui) {
     ctx.fill();
   };
   for (const seal of maze.seals) if (!seal.taken && run.explored.has(keyOf(seal.x, seal.y))) dot(seal, '#ffd166');
+  for (const shard of maze.shards) if (!shard.taken && run.explored.has(keyOf(shard.x, shard.y))) dot(shard, '#7fe7ff', 2.8);
   if (run.explored.has(keyOf(maze.exit.x, maze.exit.y))) dot(maze.exit, '#7CFC9A', 4.4);
   for (const warden of run.wardens) if (run.explored.has(keyOf(warden.x, warden.y))) dot(warden, '#ff6a55');
   dot(run.player, '#ffffff', 4.2);
@@ -359,7 +459,7 @@ function drawPanel(ctx, run, t, ui) {
 
   // Bell ring: fills toward the next turnstile rotation.
   const bell = bellState(run.elapsed, run.level.bell);
-  const bx = x + 52, by = my + mmH + 86;
+  const bx = x + 52, by = my + mmH + 82;
   ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 7;
   ctx.beginPath(); ctx.arc(bx, by, 30, 0, Math.PI * 2); ctx.stroke();
   ctx.strokeStyle = bell.warning ? '#ff8a70' : '#ffd166';
@@ -376,25 +476,26 @@ function drawPanel(ctx, run, t, ui) {
   ctx.fillText(bell.warning ? 'Bell tolling — they turn!' : `Next toll in ${Math.ceil(run.level.bell * (1 - bell.progress))}s`, x + 96, by + 18);
 
   // Timed + counted run.
-  const statsY = by + 62;
+  const statsY = by + 60;
   const rows = [
     ['Time', `${formatTime(runSeconds(run))}  / par ${formatTime(maze.par.seconds)}`],
     ['Steps', `${run.steps}  / par ${maze.par.steps}`],
     ['Seals', `${run.sealsGot} / ${maze.seals.length}${gateIsOpen(run) ? '  — gate open!' : ''}`],
+    ['Shards', `${run.shardsGot} / ${maze.shards.length}  chime · +150`],
   ];
   ctx.font = '700 18px Georgia, serif';
   rows.forEach(([label, value], i) => {
-    ctx.fillStyle = 'rgba(232,244,239,0.7)';
-    ctx.fillText(label, x + 20, statsY + i * 30);
+    ctx.fillStyle = label === 'Shards' ? 'rgba(127,231,255,0.85)' : 'rgba(232,244,239,0.7)';
+    ctx.fillText(label, x + 20, statsY + i * 28);
     ctx.fillStyle = '#ffffff';
-    ctx.fillText(value, x + 92, statsY + i * 30);
+    ctx.fillText(value, x + 92, statsY + i * 28);
   });
   ctx.font = '22px Georgia, serif';
   ctx.fillStyle = '#ff7a8a';
-  ctx.fillText('♥'.repeat(Math.max(0, run.hearts)) + '♡'.repeat(Math.max(0, 3 - run.hearts)), x + 20, statsY + 102);
+  ctx.fillText('♥'.repeat(Math.max(0, run.hearts)) + '♡'.repeat(Math.max(0, 3 - run.hearts)), x + 20, statsY + 118);
   if (ui.best) {
     ctx.fillStyle = 'rgba(232,244,239,0.75)'; ctx.font = '14px Georgia, serif';
-    ctx.fillText(`Best ${formatTime(ui.best.seconds)} · ${'★'.repeat(ui.best.stars)}`, x + 110, statsY + 102);
+    ctx.fillText(`Best ${formatTime(ui.best.seconds)} · ${'★'.repeat(ui.best.stars)}`, x + 110, statsY + 118);
   }
   ctx.fillStyle = 'rgba(232,244,239,0.62)'; ctx.font = '13.5px Georgia, serif';
   const hints = ['WASD / arrows — move', 'Click a cell — walk there', 'Q — rewind thread (+3s)', 'P pause · R restart · M mute'];
@@ -434,10 +535,17 @@ export function drawFrame(ctx, run, ui, t) {
   drawBackdrop(ctx, zone, t);
   drawMaze(ctx, run, t);
   drawPanel(ctx, run, t, ui);
-  ctx.textAlign = 'left';
-  ctx.fillStyle = 'rgba(255,243,207,0.92)';
-  ctx.font = '700 17px Georgia, serif';
-  ctx.fillText(ui.banner || '', 28, 40);
+  if (ui.banner) { // banner on a plate: readable over any zone
+    ctx.font = '700 17px Georgia, serif';
+    const bw = ctx.measureText(ui.banner).width + 28;
+    ctx.fillStyle = 'rgba(6,14,18,0.72)';
+    roundRect(ctx, 18, 16, bw, 34, 9); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,209,102,0.45)'; ctx.lineWidth = 1.2;
+    roundRect(ctx, 18, 16, bw, 34, 9); ctx.stroke();
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#fff3cf';
+    ctx.fillText(ui.banner, 32, 39);
+  }
   if (run.hurtFlash > 0) {
     ctx.fillStyle = `rgba(200,30,40,${run.hurtFlash * 0.28})`;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
@@ -482,6 +590,7 @@ export function drawFrame(ctx, run, ui, t) {
     const lines = [
       'Move with WASD / arrow keys, or click any explored cell to walk there.',
       'Golden seals unlock the EXIT gate. The minimap fills as you explore.',
+      'Cyan chime shards hide in dead ends: optional, +150 score each.',
       'Turnstile bars rotate every bell toll: ↔ open, then ↕ open. Watch the ring.',
       'Your golden thread records the route. Press Q to rewind it (+3 seconds).',
       'Wardens chase on sight of their patrol; shades blink close and steal 5s.',
@@ -491,7 +600,7 @@ export function drawFrame(ctx, run, ui, t) {
     ];
     ctx.textAlign = 'left'; ctx.fillStyle = '#eef6f1';
     ctx.font = '20px Georgia, serif';
-    lines.forEach((line, i) => ctx.fillText(`•  ${line}`, 250, 272 + i * 40));
+    lines.forEach((line, i) => ctx.fillText(`•  ${line}`, 250, 264 + i * 38));
     button(ctx, buttons, VIEW_W / 2 - 150, 606, 300, 54, 'Back to Menu', 'menu', true);
   } else if (ui.screen === 'pause') {
     overlay(ctx, 'PAUSED', 'The bell holds its breath.');
@@ -510,7 +619,7 @@ export function drawFrame(ctx, run, ui, t) {
     ctx.shadowBlur = 0;
     ctx.fillStyle = '#eef6f1'; ctx.font = '700 24px Georgia, serif';
     ctx.fillText(`Time ${formatTime(ui.result.seconds)} (par ${formatTime(run.maze.par.seconds)})`, VIEW_W / 2, 378);
-    ctx.fillText(`Steps ${ui.result.steps} (par ${run.maze.par.steps}) · Seals ${run.sealsGot}/${run.maze.seals.length} · Hearts ${run.hearts}`, VIEW_W / 2, 416);
+    ctx.fillText(`Steps ${ui.result.steps} (par ${run.maze.par.steps}) · Seals ${run.sealsGot}/${run.maze.seals.length} · Shards ${ui.result.shards}/${ui.result.shardsTotal} · Hearts ${run.hearts}`, VIEW_W / 2, 416);
     ctx.fillStyle = '#ffd166'; ctx.font = '900 30px Georgia, serif';
     ctx.fillText(`Score ${ui.result.score}`, VIEW_W / 2, 464);
     if (ui.hasNext) button(ctx, buttons, VIEW_W / 2 - 320, 510, 300, 56, 'Next Level ▶', 'next', true);

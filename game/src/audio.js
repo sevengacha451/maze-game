@@ -43,6 +43,7 @@ export const sfx = {
   step() { tone(180 + Math.random() * 40, 0.07, { type: 'triangle', gain: 0.05 }); },
   bump() { tone(90, 0.1, { type: 'square', gain: 0.05 }); },
   seal(n) { tone(660 + n * 110, 0.35, { gain: 0.16 }); tone(990 + n * 110, 0.4, { gain: 0.1, delay: 0.07 }); },
+  shard(n) { tone(1318 + n * 90, 0.3, { type: 'sine', gain: 0.14 }); tone(1975 + n * 90, 0.42, { type: 'sine', gain: 0.08, delay: 0.06 }); },
   gateOpen() { [392, 523, 659, 784].forEach((f, i) => tone(f, 0.5, { gain: 0.14, delay: i * 0.11 })); },
   bellWarn() { tone(1180, 0.18, { gain: 0.07 }); },
   bellToll() {
