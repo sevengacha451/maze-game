@@ -10,6 +10,8 @@ import { starsForRun, scoreForRun, bellState } from './scoring.js';
 import { makeRng } from './rng.js';
 import { drawFrame, mazeGeometry, VIEW_W, VIEW_H } from './render.js';
 import { initAudio, sfx, setMuted, isMuted, startPad } from './audio.js';
+import { tryBellFreeze, tickAbilities, bellClock, freezeActive } from './abilities.js';
+import { applyRelic, magnetCollect, relicById } from './relics.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -33,6 +35,7 @@ let heldDir = null;
 let stepCooldown = 0;
 let clickPath = [];
 let descentDepth = 1;
+let carriedRelics = []; // relics chosen between levels, kept all run
 const enemyRng = makeRng('threadbell-enemies');
 
 function freshUi(screen) {
@@ -49,6 +52,7 @@ function freshUi(screen) {
 function startLevel(level) {
   const ghost = level.index >= 0 ? progress[level.index]?.thread : null;
   run = createRun(level, ghost);
+  for (const id of carriedRelics) applyRelic(run, id);
   ui = freshUi('play');
   ui.best = level.index >= 0 ? progress[level.index] : null;
   ui.banner = `${level.name} — gather ${run.maze.seals.length} seal${run.maze.seals.length > 1 ? 's' : ''}, then reach the EXIT`;
@@ -92,8 +96,17 @@ function doAction(action) {
   else if (action === 'resume') ui.screen = 'play';
   else if (action === 'restart') startLevel(run.level);
   else if (action === 'next') {
-    if (run.level.mode === 'endless') { descentDepth++; startLevel(endlessLevel(descentDepth)); }
-    else startLevel(LEVELS[run.level.index + 1]);
+    // Between levels: choose 1 of 3 relics before the next maze.
+    ui.pendingLevel = run.level.mode === 'endless'
+      ? endlessLevel(descentDepth + 1) : LEVELS[run.level.index + 1];
+    ui.pendingName = ui.pendingLevel.name;
+    ui.screen = 'relic';
+  } else if (action.startsWith('relic:')) {
+    const id = action.slice(6);
+    carriedRelics.push(id);
+    if (ui.pendingLevel?.mode === 'endless') descentDepth++;
+    startLevel(ui.pendingLevel);
+    ui.banner = `${relicById(id).icon} ${relicById(id).name} carried — ${ui.banner}`;
   } else if (action.startsWith('level:')) startLevel(LEVELS[Number(action.slice(6))]);
 }
 
@@ -126,10 +139,16 @@ function handleStepEvent(event) {
 
 function playerStep(dirName) {
   handleStepEvent(tryStep(run, dirByName(dirName)));
+  const pulled = magnetCollect(run);
+  if (pulled > 0) {
+    sfx.shard(run.shardsGot);
+    spawnBurst(run, run.player.x, run.player.y, '#7fe7ff', 16);
+    addFloater(run, run.player.x, run.player.y, `Magnet shard +${pulled * 150}`, '#7fe7ff');
+  }
 }
 
 function tickEnemies(dt) {
-  const { phase } = bellState(run.elapsed, run.level.bell);
+  const { phase } = bellState(bellClock(run), run.level.bell);
   for (const warden of run.wardens) {
     warden.moveTimer -= dt;
     const interval = warden.alert ? 0.27 : 0.4;
@@ -183,17 +202,18 @@ function frame(now) {
   const t = now / 1000;
   if (ui.screen === 'play' && run.status === 'play' && !shot) {
     run.elapsed += dt;
+    tickAbilities(run, dt); // bell clock holds still while frozen
     run.invulnerable = Math.max(0, run.invulnerable - dt);
     run.riftCooldown = Math.max(0, run.riftCooldown - dt);
     run.fogPulse = Math.max(0, run.fogPulse - dt * 0.5);
-    const bell = bellState(run.elapsed, run.level.bell);
+    const bell = bellState(bellClock(run), run.level.bell);
     if (bell.phase !== run.bellPhase) {
       run.bellPhase = bell.phase;
       sfx.bellToll(); sfx.turnstile();
       clickPath = [];
       ui.banner = bell.phase === 0 ? 'Bell tolls — turnstiles open ↔' : 'Bell tolls — turnstiles open ↕';
     }
-    const warnSlot = Math.floor(run.elapsed / run.level.bell);
+    const warnSlot = Math.floor(bellClock(run) / run.level.bell);
     if (bell.warning && run.lastBellWarn !== warnSlot) {
       run.lastBellWarn = warnSlot;
       sfx.bellWarn();
@@ -204,14 +224,14 @@ function frame(now) {
         const next = clickPath.shift();
         const dx = next.x - run.player.x, dy = next.y - run.player.y;
         const dir = dx === 1 ? 'E' : dx === -1 ? 'W' : dy === 1 ? 'S' : dy === -1 ? 'N' : null;
-        if (dir) { playerStep(dir); stepCooldown = 0.15; }
+        if (dir) { playerStep(dir); stepCooldown = 0.15 / run.speedMul; }
         else clickPath = [];
       } else if (heldDir) {
         playerStep(heldDir);
-        stepCooldown = 0.16;
+        stepCooldown = 0.16 / run.speedMul;
       }
     }
-    tickEnemies(dt);
+    if (!freezeActive(run)) tickEnemies(dt); // Bell Freeze stops them all
     if (ventBurningPlayer(run) && hurtPlayer(run, 'The ember vent took your last heart.')) {
       sfx.hurt();
       addFloater(run, run.player.x, run.player.y, 'Burned! −1 ♥', '#ffb37a');
@@ -242,6 +262,14 @@ window.addEventListener('keydown', (event) => {
   if (KEY_DIRS[event.code]) {
     event.preventDefault();
     if (ui.screen === 'play') { heldDir = KEY_DIRS[event.code]; clickPath = []; stepCooldown = Math.min(stepCooldown, 0); }
+  } else if (event.code === 'Space' && ui.screen === 'play') {
+    event.preventDefault();
+    if (tryBellFreeze(run)) {
+      sfx.bellToll(); sfx.gateOpen();
+      spawnBurst(run, run.player.x, run.player.y, '#9fe8ff', 30);
+      addFloater(run, run.player.x, run.player.y, '❄ BELL FROZEN', '#c9f4ff');
+      ui.banner = 'Bell Freeze — wardens, shades and turnstiles stop for 3s!';
+    }
   } else if (event.code === 'KeyQ' && ui.screen === 'play') {
     const removed = rewindThread(run);
     if (removed > 0) {
@@ -270,18 +298,18 @@ canvas.addEventListener('pointerdown', (event) => {
   const hit = buttons.find((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
   if (hit) { doAction(hit.action); return; }
   if (ui.screen !== 'play') return;
-  const g = mazeGeometry(run.maze);
+  const g = mazeGeometry(run.maze, run.player.px, run.player.py);
   const cellX = Math.floor((x - g.ox) / g.cell);
   const cellY = Math.floor((y - g.oy) / g.cell);
   if (cellX < 0 || cellY < 0 || cellX >= run.maze.w || cellY >= run.maze.h) return;
-  const { phase } = bellState(run.elapsed, run.level.bell);
+  const { phase } = bellState(bellClock(run), run.level.bell);
   const path = findPath(run.maze, run.player.x, run.player.y, cellX, cellY, phase);
   if (path) { clickPath = path; heldDir = null; sfx.click(); }
 });
 
 /** Walk the greedy seal route in phase 0 to stage a screenshot state. */
 function stageWalk(fraction, shardCap = 22) {
-  run.elapsed = 0;
+  run.elapsed = 0; run.bellTime = 0;
   // Measure the full route length first (for the fraction), then walk it
   // step by step, recomputing after any rift teleport.
   const targets = [];
@@ -355,7 +383,11 @@ if (shot === 'play') {
   startLevel(LEVELS[8]); // Ashen Crossroads: vents, wardens, turnstiles
   stageWalk(0.84); // far enough to gather every seal and near the exit
   run.elapsed = Math.round(run.steps * 0.62);
-  run.bellPhase = bellState(run.elapsed, run.level.bell).phase;
+  run.bellTime = run.elapsed;
+  run.bellPhase = bellState(run.bellTime, run.level.bell).phase;
+  carriedRelics = ['boots'];
+  applyRelic(run, 'boots');
+  run.freezeLeft = 2.4; run.freezeCooldown = 12; // cover shows the freeze
   ui.banner = gateIsOpen(run)
     ? 'Ashen Crossroads — all seals gathered, the EXIT gate is open!'
     : 'Ashen Crossroads — gather the seals, mind the turnstiles';
@@ -363,13 +395,18 @@ if (shot === 'play') {
   startLevel(LEVELS[14]); // Twin Rifts: shades and rifts
   stageWalk(0.78);
   run.elapsed = Math.round(run.steps * 0.58);
-  run.bellPhase = bellState(run.elapsed, run.level.bell).phase;
+  run.bellTime = run.elapsed;
+  run.bellPhase = bellState(run.bellTime, run.level.bell).phase;
   ui.banner = 'Twin Rifts — mind the shades, use the rifts';
+  ui.pendingLevel = LEVELS[15];
+  ui.pendingName = LEVELS[15].name;
+  ui.screen = 'relic'; // deep shot: the 1-of-3 relic choice over Violet Deep
 } else if (shot === 'win') {
   startLevel(LEVELS[5]); // Cloister Heart, walked to completion
   stageWalk(0.9, 8); // short shard detour first, then the final leg
   stageWalk(1, 0);
   run.elapsed = Math.max(20, run.maze.par.seconds - 9);
+  run.bellTime = run.elapsed;
   finishWin();
 } else if (shot === 'menu') {
   startLevel(LEVELS[3]);
@@ -392,6 +429,7 @@ window.__threadbell = {
       player: { x: run.player.x, y: run.player.y },
       steps: run.steps, seals: run.sealsGot, shards: run.shardsGot, hearts: run.hearts,
       explored: run.explored.size, gateOpen: gateIsOpen(run),
+      freezeLeft: run.freezeLeft, relics: run.relics,
       thread: run.thread.length,
     };
   },

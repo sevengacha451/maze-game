@@ -9,6 +9,8 @@ import { createRun, tryStep, rewindThread, gateIsOpen, hurtPlayer, ventBurningPl
 import { stepWarden, stepShade, shadeBlinkTarget, makeWarden } from '../game/src/enemies.js';
 import { starsForRun, scoreForRun, formatTime, ventIsHot, bellState } from '../game/src/scoring.js';
 import { makeRng, hashSeed } from '../game/src/rng.js';
+import { tryBellFreeze, tickAbilities, freezeActive, freezeReady, bellClock } from '../game/src/abilities.js';
+import { RELICS, applyRelic, magnetCollect } from '../game/src/relics.js';
 
 let passed = 0;
 const check = (name, fn) => { fn(); passed++; console.log(`ok ${passed} - ${name}`); };
@@ -281,3 +283,38 @@ check('shards add score without changing stars', () => {
 });
 
 console.log(`\n${passed} tests passed`);
+
+check('bell freeze stops the bell clock for 3s, then cools down', () => {
+  const run = createRun(LEVELS[8]);
+  assert.ok(freezeReady(run));
+  assert.ok(tryBellFreeze(run));
+  assert.ok(freezeActive(run));
+  assert.ok(!tryBellFreeze(run), 'no re-freeze while active');
+  const bellAt = bellClock(run);
+  tickAbilities(run, 2);
+  assert.equal(bellClock(run), bellAt, 'turnstile clock held still');
+  tickAbilities(run, 1.5);
+  assert.ok(!freezeActive(run));
+  assert.ok(bellClock(run) > bellAt, 'bell resumes after 3s');
+  assert.ok(!freezeReady(run), 'cooldown still charging');
+  tickAbilities(run, 12);
+  assert.ok(freezeReady(run));
+});
+
+check('relics: heart, boots and chime magnet apply and stack', () => {
+  assert.equal(RELICS.length, 3);
+  const run = createRun(LEVELS[8]);
+  assert.ok(applyRelic(run, 'heart'));
+  assert.equal(run.hearts, 4);
+  assert.equal(run.maxHearts, 4);
+  assert.ok(applyRelic(run, 'boots'));
+  assert.ok(run.speedMul > 1.2);
+  assert.ok(!applyRelic(run, 'nope'));
+  assert.equal(magnetCollect(run), 0, 'no magnet, no pull');
+  assert.ok(applyRelic(run, 'magnet'));
+  const shard = run.maze.shards[0];
+  run.player.x = shard.x; run.player.y = shard.y + 2;
+  const before = run.shardsGot;
+  assert.ok(magnetCollect(run) >= 1, 'shard within 2 cells flies in');
+  assert.ok(run.shardsGot > before && shard.taken);
+});

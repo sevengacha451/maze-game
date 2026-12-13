@@ -5,6 +5,7 @@
 import { buildLevel, canMove, keyOf } from './maze.js';
 import { makeWarden, makeShade } from './enemies.js';
 import { bellState, ventIsHot } from './scoring.js';
+import { bellClock } from './abilities.js';
 
 export function createRun(level, ghostThread = null) {
   const maze = buildLevel(level);
@@ -14,7 +15,9 @@ export function createRun(level, ghostThread = null) {
     thread: [{ ...maze.start }],
     ghost: ghostThread,
     explored: new Set(),
-    sealsGot: 0, shardsGot: 0, hearts: 3, steps: 0, elapsed: 0, penalty: 0,
+    sealsGot: 0, shardsGot: 0, hearts: 3, maxHearts: 3, steps: 0, elapsed: 0, penalty: 0,
+    bellTime: 0, freezeLeft: 0, freezeCooldown: 0,
+    speedMul: 1, shardMagnet: 0, relics: [],
     status: 'play', checkpoint: { ...maze.start },
     wardens: maze.wardenSpawns.map((s, i) => makeWarden(s, i)),
     shades: maze.shadeSpawns.map((s, i) => makeShade(s, i)),
@@ -47,7 +50,7 @@ export const runSeconds = (run) => run.elapsed + run.penalty;
  */
 export function tryStep(run, dir) {
   if (run.status !== 'play') return 'bump';
-  const { phase } = bellState(run.elapsed, run.level.bell);
+  const { phase } = bellState(bellClock(run), run.level.bell);
   const p = run.player;
   p.dir = dir.name;
   if (!canMove(run.maze, p.x, p.y, dir, phase)) return 'bump';

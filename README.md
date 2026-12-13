@@ -15,8 +15,11 @@ ends — optional detours worth +150 score each, so a wrong turn can pay.
 - 18 campaign levels across 3 zones (Verdant Cloister, Ember Vaults, Violet Deep)
 - Fog of war with a minimap that fills as you explore; timed + step-counted runs
 - Chime shards in dead ends, turnstile next-phase previews, exit light pillar
+- **Bell Freeze** (Space): wardens, shades and turnstiles stop for 3s
+- **Relic draft** between levels: pick 1 of 3 — Extra Heart, Swift Boots, Chime Magnet
+- Close camera with big readable walls; fog-black unexplored, bright explored
 - Daily Seed maze and an Endless Descent mode; ghost thread of your best run
-- Keyboard (WASD/arrows, Q rewind, P pause, R restart, M mute) and mouse click-to-walk
+- Keyboard (WASD/arrows, Space freeze, Q rewind, P pause, R restart, M mute) and mouse click-to-walk
 - Fully offline static files, synthesized WebAudio sound, no assets, no network
 
 ## Run it

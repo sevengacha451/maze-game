@@ -5,22 +5,22 @@
 export const ZONES = [
   {
     id: 'cloister', name: 'Verdant Cloister',
-    wall: '#1d5c4d', wallTop: '#2e8a6e', wallEdge: '#7fe0bd',
-    floorA: '#0d2b26', floorB: '#10332c', fog: '#061714',
+    wall: '#2a7a63', wallTop: '#46c294', wallEdge: '#7fe0bd',
+    floorA: '#17503f', floorB: '#1c5c49', fog: '#04090c',
     accent: '#ffd166', glow: '#8ff5cf', sky: ['#07231d', '#0b3a2f'],
     blurb: 'Moss, bells and quiet halls. Learn the thread.',
   },
   {
     id: 'vaults', name: 'Ember Vaults',
-    wall: '#6e2b1d', wallTop: '#a84a28', wallEdge: '#ffb37a',
-    floorA: '#2b140d', floorB: '#341a10', fog: '#170a06',
+    wall: '#9c4226', wallTop: '#d97a45', wallEdge: '#ffb37a',
+    floorA: '#4d2717', floorB: '#592e1b', fog: '#0a0508',
     accent: '#ffd166', glow: '#ff9d5c', sky: ['#230d07', '#3a170b'],
     blurb: 'Vents breathe fire on the bell. Wardens walk here.',
   },
   {
     id: 'deep', name: 'Violet Deep',
-    wall: '#3d2a6e', wallTop: '#5d43a8', wallEdge: '#c4a8ff',
-    floorA: '#17102b', floorB: '#1d1434', fog: '#0a0617',
+    wall: '#5a439e', wallTop: '#8a6fe0', wallEdge: '#c4a8ff',
+    floorA: '#2c1f52', floorB: '#34265e', fog: '#05040c',
     accent: '#ffd166', glow: '#b79cff', sky: ['#0d0723', '#1c0b3a'],
     blurb: 'Rifts fold the deep. Shades steal your minutes.',
   },

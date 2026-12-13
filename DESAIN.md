@@ -92,3 +92,15 @@ timed par stars, daily seed and endless descent" (33 kata)
 game/index.html, game/src/{rng,levels,maze,scoring,audio,render,input,
 enemies,main}.js — satu file satu tugas, nama fungsi deskriptif.
 Logika murni (rng/levels/maze/scoring) bisa dites di Node tanpa DOM.
+
+
+## v3 (13 Des, sesudah round 3: peringkat 2.752/12.800)
+Diagnosa: sistem dalam tapi cover tak terbaca di contact sheet juri.
+- Kamera dekat 64px/sel mengikuti pemain; dinding tebal ber-depth;
+  fog belum dijelajah hitam pekat, sudah dijelajah terang; benang tipis;
+  panah EXIT di tepi viewport; HUD lebih besar.
+- Bell Freeze (Space, abilities.js): warden/shade/turnstile berhenti 3s,
+  jam bell berhenti, cooldown 12s di HUD.
+- Relic draft 1-dari-3 antar level (relics.js): Extra Heart, Swift
+  Boots, Chime Magnet; terbawa sepanjang run.
+- Screenshot stage ulang; cover dicek terbaca pada 768x480.
